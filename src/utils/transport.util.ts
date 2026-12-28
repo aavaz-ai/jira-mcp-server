@@ -43,15 +43,31 @@ async function resolveCloudId(bearer: string): Promise<string> {
 	}
 	const response = await fetch(
 		'https://api.atlassian.com/oauth/token/accessible-resources',
-		{ headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' } },
+		{
+			headers: {
+				Authorization: `Bearer ${bearer}`,
+				Accept: 'application/json',
+			},
+		},
 	);
 	if (!response.ok) {
-		throw createAuthInvalidError(
-			`Failed to resolve Atlassian cloudId (accessible-resources ${response.status}). The OAuth token may be invalid or missing required scopes.`,
-		);
+		const message = `Failed to resolve Atlassian cloudId (accessible-resources ${response.status}).`;
+		// Only 401/403 are credential problems; a 429 or 5xx must stay retryable.
+		if (response.status === 401 || response.status === 403) {
+			throw createAuthInvalidError(
+				`${message} The OAuth token may be invalid or missing required scopes.`,
+				undefined,
+				response.status,
+			);
+		}
+		throw createApiError(message, response.status);
 	}
 	const resources = (await response.json()) as Array<{ id: string }>;
-	if (!Array.isArray(resources) || resources.length === 0 || !resources[0]?.id) {
+	if (
+		!Array.isArray(resources) ||
+		resources.length === 0 ||
+		!resources[0]?.id
+	) {
 		throw createAuthInvalidError(
 			'OAuth token has no accessible Atlassian sites. Re-authorize the Jira connection.',
 		);
@@ -286,6 +302,7 @@ export async function fetchAtlassian<T>(
 				throw createAuthInvalidError(
 					`Insufficient permissions. Jira API: ${errorMessage}`,
 					parsedError || errorText,
+					403,
 				);
 			} else if (response.status === 404) {
 				throw createNotFoundError(
