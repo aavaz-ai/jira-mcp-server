@@ -50,11 +50,6 @@ describe('Transport Utility', () => {
 		});
 
 		it('should return null when environment variables are missing', () => {
-			// Save original values
-			const origSiteName = config.get('ATLASSIAN_SITE_NAME');
-			const origUserEmail = config.get('ATLASSIAN_USER_EMAIL');
-			const origApiToken = config.get('ATLASSIAN_API_TOKEN');
-
 			// Create test environment without credentials
 			const testConfig = {
 				ATLASSIAN_SITE_NAME: undefined,
@@ -63,8 +58,9 @@ describe('Transport Utility', () => {
 			};
 
 			// Test with missing credentials
+			const originalGet = config.get;
 			try {
-				// Use Object.defineProperty to temporarily change config.get behavior without mocking
+				// Temporarily change config.get behavior without mocking
 				config.get = (key: string) =>
 					testConfig[key as keyof typeof testConfig];
 
@@ -75,12 +71,7 @@ describe('Transport Utility', () => {
 				expect(credentials).toBeNull();
 			} finally {
 				// Restore config behavior for subsequent tests
-				config.get = (key: string) => {
-					if (key === 'ATLASSIAN_SITE_NAME') return origSiteName;
-					if (key === 'ATLASSIAN_USER_EMAIL') return origUserEmail;
-					if (key === 'ATLASSIAN_API_TOKEN') return origApiToken;
-					return config.get(key);
-				};
+				config.get = originalGet;
 			}
 		});
 	});
